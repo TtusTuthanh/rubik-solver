@@ -1,0 +1,31 @@
+# Toolchain assumptions:
+# - C++23 needs a recent compiler; ubuntu-latest ships gcc >= 13 (the repo was
+#   measured with g++ 16.2 on MinGW). Windows C++ CI is intentionally not
+#   configured: the MinGW/MSVC C++23 setup is unverified.
+# - GitHub runners ship rustup with a current stable toolchain preinstalled,
+#   so plain `cargo` works with no setup step.
+# - `cargo test --release` (not debug) runs the heavy solver suites that are
+#   #[cfg_attr(debug_assertions, ignore)]-gated in debug builds.
+# - No ctest exclusions: a known timing-flaky test (Zz.TimeoutBehavior) may
+#   flake in CI; failures are meant to be visible, not skipped.
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  rust:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release
+
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure --timeout 300

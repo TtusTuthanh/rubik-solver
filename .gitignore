@@ -1,9 +1,13 @@
+# Build trees (CMake / Cargo)
 build/
-data/
-*.db
-*.exe
-*.log
-__pycache__/
+/target/
+
+# External pattern tables (downloaded; licence unknown, see docs/tables.md)
 /tables/
-graphify-out/
-.archify/
+
+# Local scratch space (issue tracker, bench fixtures; never committed)
+.scratch/
+
+# Python bytecode from bench scripts
+__pycache__/
+*.pyc

@@ -1,43 +1,6 @@
 # rubik-solver
 
-C++23 3×3 Rubik's cube solver: **CFOP, Roux, ZZ, Heise, and twophase (Kociemba two-phase + supplied tables)**.
-
-Built with CMake (C++23, `-Wall -Wextra -Wpedantic`). GoogleTest via FetchContent is the only dependency. The supplied pattern tables in `tables\` (gitignored) feed `twophase` heuristics.
-
-## Build (Windows/MinGW g++ 16.2, measured)
-
-```powershell
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-ctest --test-dir build -V
-.\build\rubik-solver.exe --method cfop --scramble "R U R' U'"
-```
-
-Toolchain measured 2026-11-08: CMake 4.4.3, g++ 16.2.0 (MSYS2 UCRT64), ninja 1.13.2. `std::expected`/`std::format`/`std::flat_map`/`std::stop_token` verified; **`std::print` fails to link on MinGW** (`__open_terminal` undefined), so the code uses `std::format` + `std::cout` throughout.
-
-## CLI
-
-```
---method <cfop|roux|zz|heise|twophase> [--scramble "R U R' ..."] [--facelets <54 chars>] [--random-depth N] [--seed N] [--data-dir DIR] [--tables-dir DIR] [--timeout-ms N]
-```
-
-twophase finds its tables automatically (no `--tables-dir` needed). Discovery order (first match wins): (1) explicit `--tables-dir` / `--data-dir` / env `RUBIK_TABLES_DIR` / `RUBIK_DATA_DIR`, (2) `./tables/`, (3) `build/tables/` (where the gitignored tables live in this repo), (4) `<executable-dir>/tables/` + `<executable-dir>/../tables/`, (5) legacy `../tables`, `tables`. If no candidate contains them, twophase keeps h=0 and reports `Timeout` exactly (never an error), preserving the phase1 (18 moves) → G1 → phase2 (10 moves) semantics.
-
-Output: scramble, per-stage moves, total move count (each token counts as 1), elapsed time, and `verified: yes/no` from the independent reference simulator.
-
-Example:
-
-```
-method: cfop
-scramble: R U R' U'
-solution:
-  cross: 
-  f2l_1: R' F R F'
-  ...
-total_moves: 27
-elapsed_ms: 3764   # first run includes PDB warmup; steady-state is much lower
-verified: yes
-```
+3×3 Rubik's cube solver with five methods — **CFOP, Roux, ZZ, Heise, and Kociemba two-phase** — implemented twice in this repo: a C++23 core (CMake, GoogleTest as the only dependency) and an equivalent std-only Rust crate with zero dependencies. Every returned solution is re-checked by an independent reference simulator.
 
 ## Methods
 
@@ -45,33 +8,99 @@ verified: yes
 - **Roux:** first block (1×2×3) → second block → CMLL → LSE (M + U only)
 - **ZZ:** EOLine → ZZF2L (R/L/U only) → COLL → EPLL (ZBLL optional)
 - **Heise:** squares → F2L-1 → corner-edge pairs → final corners (see `docs/methods/heise.md`)
-- **Twophase:** phase1 (any face move) → G1 → phase2 (G1-preserving moves) → solved, using the supplied `tables\` HTM heuristics (admissible per phase); missing tables fall back to an h=0 search, on timeout → `Timeout` error.
+- **Twophase:** phase1 (any face move) → G1 → phase2 (G1-preserving moves) → solved, using HTM heuristics (admissible per phase); missing tables fall back to an h=0 search, on timeout → `Timeout` error.
+
+## Prerequisites
+
+| Tool | Version | Notes |
+|---|---|---|
+| CMake | ≥ 3.24 | measured with 4.4.3 |
+| C++ compiler | C++23 | measured with g++ 16.2.0 (MSYS2 UCRT64); `std::print` does not link on MinGW, so the code uses `std::format` + `std::cout` |
+| Rust | stable (edition 2021) | zero dependencies |
+
+## Build & test
+
+C++:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+Rust (heavy suites are `#[cfg_attr(debug_assertions, ignore)]`-gated in debug builds, so run release):
+
+```sh
+cargo build --release
+cargo test --release
+```
+
+## CLI
+
+Both binaries share the same flag surface (deliberate difference: the Rust RNG is xorshift64, so the same `--seed` does not reproduce the C++ scramble):
+
+```
+rubik-solver --method cfop --random-depth 20 --seed 1 --timeout-ms 5000
+```
+
+```
+--method <cfop|roux|zz|heise|twophase> [--scramble "R U R' ..."] [--facelets <54 chars>]
+[--random-depth N] [--seed N] [--data-dir DIR] [--tables-dir DIR] [--timeout-ms N]
+```
+
+Output: scramble, per-stage moves, total move count (each token counts as 1), elapsed time, and `verified: yes/no`.
+
+Tables:
+
+- **C++ twophase** uses the external `tables\` set (see [External tables](#external-tables-gitignored)); discovery order (first match wins): explicit `--tables-dir`/`--data-dir`/env > `./tables/` > `build/tables/` > executable dir > legacy paths. Missing tables fall back to h=0 (timeout → `Timeout`, never an error).
+- **Rust** self-generates its pattern tables — cached under `%TEMP%\rubik-solver`, `--tables-dir` overrides — so `twophase` works without any download.
+
+## Repository layout
+
+```
+rubik-solver/
+├── CMakeLists.txt    # single-file C++23 build (GoogleTest via FetchContent)
+├── Cargo.toml/.lock  # Rust crate manifest + lockfile
+├── AGENTS.md         # agent-workflow conventions (issue tracker, domain docs)
+├── src/
+│   ├── core/         # C++: cubie model, moves, validation, searcher, heuristics
+│   ├── solvers/      # C++: cfop/ roux/ zz/ heise/ twophase/ backends
+│   ├── tables/       # C++: stage-PDB / pattern-table machinery
+│   ├── main.cpp      # C++ CLI
+│   └── *.rs          # Rust: lib.rs + cube/moves/search + one module per method + main.rs CLI
+├── tests/
+│   ├── cfop|core|heise|integration|roux|tables|zz/  # C++ GoogleTest suites
+│   └── *_integration.rs, integration_core.rs        # Rust integration tests
+├── benchmarks/       # fuzz.cpp harness + recorded runs (results.txt, results_full.txt, tables_bench.txt, baseline/scrambles.txt)
+├── docs/             # SPEC.md, tables.md, methods/, adr/, rust-rewrite.md
+└── design/           # DESIGN.md (stage-PDB design)
+```
 
 ## Benchmarks (this machine, real runs)
 
-`benchmarks/fuzz.exe` (single process, `seed_base=20261108`, human depth 25, human timeout 30 s, warmup excluded). Full 1000-trial run, 2026-11-08 (`benchmarks/results_full.txt`, 4577 s wall):
+`benchmarks/fuzz.cpp` (single process, `seed_base=20261108`, depth 25, timeout 30 s, warmup excluded). Full 1000-trial C++ run, 2026-11-08 (`benchmarks/results_full.txt`, 4577 s wall):
 
-| method | trials | success | avg moves (min–max) | avg ms | median ms | p95 ms | max ms |
-|---|---|---|---|---|---|---|---|
-| cfop | 1000 | 100% (1000/1000) | 54.2 (36–63) | 300 | 125 | 896 | 14170 |
-| roux | 1000 | 98.9% (989/1000, 11 timeouts at 30 s) | 36.6 (27–45) | 1954 | 322 | 8541 | 26908 |
-| zz | 1000 | 100% (1000/1000) | 48.3 (29–59) | 206 | 35 | 942 | 12299 |
-| heise | 1000 | 99.9% (999/1000, 1 timeout at 30 s) | 75.5 (33–98) | 1753 | 237 | 8828 | 28697 |
+| method | success | avg moves (min–max) | avg ms | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|---|
+| cfop | 100% (1000/1000) | 54.2 (36–63) | 300 | 125 | 896 | 14170 |
+| roux | 98.9% (989/1000, 11 timeouts) | 36.6 (27–45) | 1954 | 322 | 8541 | 26908 |
+| zz | 100% (1000/1000) | 48.3 (29–59) | 206 | 35 | 942 | 12299 |
+| heise | 99.9% (999/1000, 1 timeout) | 75.5 (33–98) | 1753 | 237 | 8828 | 28697 |
 
-Verify failures = 0 for every method (every returned solution re-checked with the reference simulator). Roux/heise have heavy tails (p95 ~8.5–8.8 s); timeouts are the 30 s limit, not wrong solutions (slowest roux success 26.9 s; slowest heise success 28.7 s). Warmup (PDB/table builds, excluded above): cfop 13.3 s, roux 0.5 s, zz 0.9 s, heise 6.4 s. The earlier 200-trial spot-check is in `benchmarks/results.txt` (same rates).
+Verify failures = 0 (every solution re-checked by the reference simulator). Roux/heise have heavy tails; timeouts are the 30 s limit, not wrong solutions. Warmup (excluded): cfop 13.3 s, roux 0.5 s, zz 0.9 s, heise 6.4 s. The earlier 200-trial spot-check is in `benchmarks/results.txt`. Rust numbers (cold/warm table caches; twophase 0/2 → 12/12 vs C++) are in [docs/rust-rewrite.md](docs/rust-rewrite.md).
 
 ## Tests
 
-`ctest` — 6 suites (core, cfop, roux, zz, heise, solver_replay). Tables admissibility ≤ depth 6 (pattern space) / ≤5 (full cube, ~700k states) is exercised via `tests/tables/tables_verifier` (standalone, not part of ctest). Invalid facelets (twist/flip/parity) rejected with specific errors. `git ls-files` shows no `*.db`.
+`ctest` — 6 suites (core, cfop, roux, zz, heise, solver_replay). Table admissibility (BFS ≤ depth 6 pattern space / ≤ 5 full cube, ~700k states) is exercised via `tests/tables/tables_verifier` (standalone, not part of ctest); its recorded outputs live in `tests/tables/`. Invalid facelets (twist/flip/parity) rejected with specific errors. `git ls-files` shows no `*.db`.
 
 ## External tables (`tables\`, gitignored)
 
-Supplied pattern tables (James Cameron solver (https://jamescameron.me/rubiks-cube-solver/tables), licence **unknown** — see `docs/tables.md` for SHA-256 manifest + format). `twophase` (phase1→G1→phase2) uses the `tables\` HTM set; a missing or truncated `tables\` set falls back to an h=0 search with a clear message. Default discovery (also in `--help`): explicit `--tables-dir` / `--data-dir` / env > `./tables/` > `build/tables/` > `<executable-dir>/tables/` + `<executable-dir>/../tables/` > legacy `../tables`, `tables`. (Pre-removal, a tables-assisted benchmark over 500 scrambles is recorded in `benchmarks/tables_bench.txt`; full BFS ≤6 checks are in `tests/tables/`.)
+Supplied pattern tables from the James Cameron solver (https://jamescameron.me/rubiks-cube-solver/tables), licence **unknown** — see `docs/tables.md` for the SHA-256 manifest + format. Do not redistribute. A tables-assisted benchmark over 500 scrambles is recorded in `benchmarks/tables_bench.txt`.
 
 ## Docs
 
-`docs/SPEC.md` (phases, interface freeze), `docs/methods/heise.md` (Heise canonical stages + sources), `docs/tables.md` (tables manifest + format + verification). Issue tracker: local markdown under `.scratch/`. Domain docs: single-context (`GLOSSARY.md` + `docs/adr/`, created lazily).
+`docs/rust-rewrite.md` (Rust architecture, the Roux-tail root-cause story, C++↔Rust bench table, full divergence list), `docs/adr/` (decision records), `docs/SPEC.md` (phases, interface freeze), `docs/methods/heise.md`, `docs/tables.md`, `design/DESIGN.md` (stage-PDB design). Issue tracker: local markdown under `.scratch/`.
 
-## License / design note
+## License
 
-Algorithm/database design inspired by crux (https://github.com/aravinth-kanesh/crux); **no code copied** (crux shows no license). All implementations are original on the frozen core cubie model.
+[MIT](LICENSE). Algorithm/database design inspired by crux (https://github.com/aravinth-kanesh/crux); **no code copied** (crux shows no license). All implementations are original on the frozen core cubie model.
