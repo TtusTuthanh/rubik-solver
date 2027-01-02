@@ -29,7 +29,7 @@ use rubik_solver::error::SolveError;
 use rubik_solver::moves::{self, Move, MoveId};
 use rubik_solver::refsim;
 use rubik_solver::tempcache;
-use rubik_solver::{cfop, heise, roux, twophase, validation, zz};
+use rubik_solver::{cfop, heise, roux, twophase, validation, zb, zz};
 
 #[derive(Clone, Copy)]
 enum Method {
@@ -38,6 +38,7 @@ enum Method {
     Zz,
     Heise,
     Twophase,
+    Zb,
 }
 
 fn parse_method(name: &str) -> Option<Method> {
@@ -47,6 +48,7 @@ fn parse_method(name: &str) -> Option<Method> {
         "zz" => Some(Method::Zz),
         "heise" => Some(Method::Heise),
         "twophase" => Some(Method::Twophase),
+        "zb" => Some(Method::Zb),
         _ => None,
     }
 }
@@ -80,7 +82,7 @@ impl Default for Args {
 }
 
 fn print_help() {
-    println!("Usage: rubik-solver --method <cfop|roux|zz|heise|twophase> [--scramble \"R U R' ...\"] [--facelets <54>] [--random-depth N] [--seed N] [--data-dir DIR] [--tables-dir DIR] [--timeout-ms N]");
+    println!("Usage: rubik-solver --method <cfop|roux|zz|heise|twophase|zb> [--scramble \"R U R' ...\"] [--facelets <54>] [--random-depth N] [--seed N] [--data-dir DIR] [--tables-dir DIR] [--timeout-ms N]");
     println!("Tables-dir discovery (first match wins): --tables-dir / --data-dir / env RUBIK_TABLES_DIR / RUBIK_DATA_DIR > <temp>/rubik-solver cache. Tables are generated at runtime on first use (no external download); a cold cache costs generation time, never an h=0 fallback or Timeout.");
 }
 
@@ -226,6 +228,14 @@ fn solve(
                 tok(&t.moves),
             )
         }),
+        Method::Zb => zb::solve_with_trace(state, deadline, stop).map(|t| {
+            let stages = t
+                .stages
+                .iter()
+                .map(|s| (s.name, to_tokens(&s.moves)))
+                .collect();
+            (stages, to_tokens(&t.moves))
+        }),
     }
 }
 
@@ -269,7 +279,7 @@ fn run(args: Args) {
         Some(m) => m,
         None => {
             eprintln!(
-                "Error: unknown method '{}' (choose cfop|roux|zz|heise|twophase)",
+                "Error: unknown method '{}' (choose cfop|roux|zz|heise|twophase|zb)",
                 args.method
             );
             std::process::exit(2);

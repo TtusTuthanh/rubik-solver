@@ -16,6 +16,7 @@
 #include "solvers/heise/solver.hpp"
 #include "solvers/roux/solver.hpp"
 #include "solvers/twophase/solver.hpp"
+#include "solvers/zb/solver.hpp"
 #include "solvers/zz/solver.hpp"
 #include "core/reference_sim.hpp"
 #include "tables/tables_loader.hpp"
@@ -26,7 +27,7 @@ using rubik::SolveError;
 using rubik::SolveOptions;
 
 void print_help() {
-  std::cout << "Usage: rubik-solver --method <cfop|roux|zz|heise|twophase> [--scramble \"R U R' ...\"] [--facelets <54>] [--random-depth N] [--seed N] [--data-dir DIR] [--tables-dir DIR] [--timeout-ms N]\n";
+  std::cout << "Usage: rubik-solver --method <cfop|roux|zz|heise|twophase|zb> [--scramble \"R U R' ...\"] [--facelets <54>] [--random-depth N] [--seed N] [--data-dir DIR] [--tables-dir DIR] [--timeout-ms N]\n";
   std::cout << "Tables-dir discovery (twophase; first match wins):\n"
                "  1. --tables-dir / --data-dir / env RUBIK_TABLES_DIR / RUBIK_DATA_DIR\n"
                "  2. ./tables/  3. build/tables/  4. <exe-dir>/tables/ + <exe-dir>/../tables/\n"
@@ -99,10 +100,11 @@ int main(int argc, char* argv[]) {
     {"zz", &rubik::zz::solve},
     {"heise", &rubik::heise::solve},
     {"twophase", &rubik::twophase::solve},
+    {"zb", &rubik::zb::solve},
   };
   auto it = registry.find(args.method);
   if (it == registry.end()) {
-    std::cerr << std::format("Error: unknown method '{}' (choose cfop|roux|zz|heise|twophase)\n", args.method);
+    std::cerr << std::format("Error: unknown method '{}' (choose cfop|roux|zz|heise|twophase|zb)\n", args.method);
     return 2;
   }
   // Forward --tables-dir (or legacy --data-dir) to the tables set dir

@@ -4,7 +4,7 @@ Date: 2026-11-08. Status: P0 draft — STOPPED for user approval before writing 
 
 ## 1. Goal & Methods
 
-C++23 CLI that solves a 3x3 cube with one user-selected method per run: `cfop`, `roux`, `zz`, `heise`, or `twophase` (Kociemba two-phase + supplied tables). One common interface, method registry name → solver.
+C++23 CLI that solves a 3x3 cube with one user-selected method per run: `cfop`, `roux`, `zz`, `heise`, or `twophase` (Kociemba two-phase + supplied tables), plus `zb` (**approved addition 2027-01-02**, see §7). One common interface, method registry name → solver.
 
 ## 2. Toolchain (measured 2026-11-08)
 
@@ -59,6 +59,7 @@ enum class SolveError { Unsolvable, Timeout, Cancelled, DatabaseMissing, /* ... 
 - **Roux:** First block (1×2×3) → second block (1×2×3) → CMLL → LSE. LSE uses only M and U moves. Confirmed: https://www.speedsolving.com/wiki/Roux_method
 - **ZZ:** EOLine → ZZF2L (left+right blocks, only R/L/U) → COLL then EPLL (ZBLL optional). Wiki: https://www.speedsolving.com/wiki/ZZ_method — objective picks the ZZ-CE/VH variant (EOLine + COLL/EPLL); EOCross is modern-faster but out of scope unless user changes spec.
 - **Heise:** canonical 4 stages per `docs/methods/heise.md` (SpeedSolving Wiki + Ryan Heise site agree; Old Heise / Speed-Heise are variants, out of scope).
+- **ZB (Zborowski–Bruchem):** *Approved addition 2027-01-02 (user approval via orchestrator Q&A, recorded in `.orch/PLAN.md`; ADR-0002). The P0 STOPPED status of this draft is otherwise unchanged.* F2L-1 (cross + F2L pairs 0–2 solved; last pair + U layer free) → ZBLS (last-pair insertion + all-LL-edge orientation, one stage) → ZBLL (whole last layer from the EO-solved state, full identity). Search-based per-stage IDA* with admissible PDB heuristics; the zbll stage is a hybrid — a 200 ms time-boxed one-phase IDA* falling back to a generated macro table whose BFS closure covers the exact 62,208-state LL group (completeness proof; its EO-zero subset is exactly the 7,776 ZBLL states, exhaustively tested). No algorithm case databases: the stage state spaces are implemented, not the 306/305/302-ZBLS or 493/494-ZBLL named-case catalogs. Implementation: `src/solvers/zb/` (C++ oracle port) + `src/zb.rs` (Rust reference); details in `docs/methods/zb.md`. Confirmed: https://www.speedsolving.com/wiki/ZB_method
 - All human methods: assert stage predicate after each stage; assert restricted move set per stage; per-stage IDA*/BFS + small pruning allowed; algorithm tables allowed only if simulation-verified; fingertricks not required.
 
 ## 8. Two-phase solver (Kociemba)
@@ -71,7 +72,7 @@ Design (inspired by the upstream public solver `tables\` set — licence unknown
 
 ## 9. CLI
 
-`--method`, `--scramble "R U R' …"`, `--facelets <54 chars>`, `--random-depth N`, `--seed N`, `--data-dir`, `--timeout-ms`. Output: scramble, per-stage moves, total move count, elapsed time, `verified: yes/no` from reference simulator.
+`--method`, `--scramble "R U R' …"`, `--facelets <54 chars>`, `--random-depth N`, `--seed N`, `--data-dir`, `--timeout-ms`. Output: scramble, per-stage moves, total move count, elapsed time, `verified: yes/no` from reference simulator. `--method` accepts `cfop`, `roux`, `zz`, `heise`, `twophase`, and — approved addition 2027-01-02 — `zb`.
 
 ## 10. Testing & acceptance
 

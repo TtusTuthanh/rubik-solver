@@ -18,6 +18,7 @@
 #include "solvers/heise/solver.hpp"
 #include "solvers/roux/solver.hpp"
 #include "solvers/twophase/solver.hpp"
+#include "solvers/zb/solver.hpp"
 #include "solvers/zz/solver.hpp"
 
 using namespace rubik;
@@ -28,7 +29,7 @@ struct SolverEntry { const char* name; SolverFn fn; };
 static std::vector<SolverEntry> solver_registry() {
   return {{"CFOP", &rubik::cfop::solve}, {"Roux", &rubik::roux::solve},
           {"ZZ", &rubik::zz::solve}, {"Heise", &rubik::heise::solve},
-          {"Twophase", &rubik::twophase::solve}};
+          {"Twophase", &rubik::twophase::solve}, {"Zb", &rubik::zb::solve}};
 }
 static std::vector<std::string> concat_stages(const Solution& s) {
   std::vector<std::string> out;

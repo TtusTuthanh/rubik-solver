@@ -56,11 +56,18 @@ foreach(_m cfop roux zz heise)
   endif()
 endforeach()
 
+# ZB solver (F2L-1 -> ZBLS -> ZBLL); registered explicitly like twophase.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/solvers/zb/solver.cpp)
+  add_library(rubik_zb src/solvers/zb/solver.cpp)
+  target_include_directories(rubik_zb PUBLIC src)
+  target_link_libraries(rubik_zb PUBLIC rubik_core)
+endif()
+
 add_executable(rubik-solver src/main.cpp)
 target_include_directories(rubik-solver PUBLIC src tests)
 target_link_libraries(rubik-solver PRIVATE rubik_core)
 # CLI links solver libs when present (declared above).
-foreach(_t rubik_cfop rubik_roux rubik_zz rubik_heise rubik_twophase)
+foreach(_t rubik_cfop rubik_roux rubik_zz rubik_heise rubik_twophase rubik_zb)
   if(TARGET ${_t})
     target_link_libraries(rubik-solver PRIVATE ${_t})
   endif()
@@ -90,7 +97,7 @@ if(BUILD_TESTING)
   add_executable(rubik_solver_replay_tests tests/integration/test_solver_replay.cpp)
   target_include_directories(rubik_solver_replay_tests PUBLIC src)
   target_link_libraries(rubik_solver_replay_tests PRIVATE
-    rubik_core rubik_tables rubik_cfop rubik_roux rubik_zz rubik_heise rubik_twophase gtest_main)
+    rubik_core rubik_tables rubik_cfop rubik_roux rubik_zz rubik_heise rubik_twophase rubik_zb gtest_main)
   add_test(NAME rubik_solver_replay_tests COMMAND rubik_solver_replay_tests)
 
   add_executable(rubik_tables_tests_move_pruning tests/tables/test_move_pruning.cpp)
@@ -146,6 +153,14 @@ if(BUILD_TESTING)
   target_include_directories(rubik_roux_tests_admissibility PUBLIC src)
   target_link_libraries(rubik_roux_tests_admissibility PRIVATE rubik_roux rubik_core gtest_main)
   add_test(NAME rubik_roux_tests_admissibility COMMAND rubik_roux_tests_admissibility)
+
+  # ZB method tests (F2L-1 -> ZBLS -> ZBLL): stage contracts, macro-table
+  # completeness (62,208-state LL group), exhaustive 7,776-state ZBLL solve,
+  # heuristic admissibility, randomized verification.
+  add_executable(rubik_zb_tests tests/zb/test_zb.cpp)
+  target_include_directories(rubik_zb_tests PUBLIC src)
+  target_link_libraries(rubik_zb_tests PRIVATE rubik_zb rubik_core gtest_main)
+  add_test(NAME rubik_zb_tests COMMAND rubik_zb_tests)
 
   # Fuzz/benchmark harness (NOT a ctest test; driven manually, see docs/SPEC.md
   # sections 10 + 8). Registered so that the baseline and the post-upgrade

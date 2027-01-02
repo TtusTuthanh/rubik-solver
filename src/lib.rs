@@ -37,11 +37,11 @@
 //!   other numerically valid centre arrangements give
 //!   [`error::FrameKind::Unreachable`] (the C++ core silently accepted both).
 //! * Stage-based method solvers live in flat modules: [`twophase`],
-//!   [`roux`], and the face-move methods [`cfop`], [`zz`] and [`heise`]
-//!   (the last three share the private `staged` helper module for derived
-//!   move tables and pattern ranking; each solver verifies every stage and
-//!   the full solution before reporting it, and never returns a solution
-//!   that does not restore the cube).
+//!   [`roux`], and the face-move methods [`cfop`], [`zz`], [`heise`] and
+//!   [`zb`] (the last three share the private `staged` helper module for
+//!   derived move tables and pattern ranking; each solver verifies every
+//!   stage and the full solution before reporting it, and never returns a
+//!   solution that does not restore the cube).
 
 pub mod cfop;
 pub mod cube;
@@ -58,4 +58,5 @@ mod tables_gen;
 pub mod tempcache;
 pub mod twophase;
 pub mod validation;
+pub mod zb;
 pub mod zz;
