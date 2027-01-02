@@ -1,18 +1,18 @@
 //! Roux solver: First block → Second block → CMLL → LSE.
 //!
-//! Port of the audited C++ `src/solvers/roux/` (four per-stage IDA* searches
+//! Four per-stage IDA* searches
 //! over the full cubie state, pattern-database heuristics, M kept native).
 //! Stage predicates, move sets, table layouts and the three-layer
-//! verification invariant mirror the C++ solver; see the stage predicates
+//! verification invariant mirror the original solver; see the stage predicates
 //! below for the exact block definitions.
 //!
 //! ## CMLL deviation: {R,L,U} fast path (the tail-defect fix)
 //!
-//! The C++ stage searches all 18 face moves guided by `max(fb, sb, cmll)` —
+//! The reference stage searches all 18 face moves guided by `max(fb, sb, cmll)` —
 //! admissible but not exact for the joint "solve the U corners while
 //! restoring the right block" problem. The final IDA* iterations then
-//! explode: this is the measured C++ defect (04-baseline.md, ~2% of depth-20
-//! scrambles time out, e.g. seed 11; the Rust port reproduced 4/50 at the
+//! explode: this is the measured baseline defect (04-baseline.md, ~2% of depth-20
+//! scrambles time out, e.g. seed 11; the Rust implementation reproduced 4/50 at the
 //! CLI's 5 s budget, all inside the CMLL stage). The fix here: the stage
 //! first searches the 9-move subset {R, R', R2, L, L', L2, U, U', U2},
 //! guided by a PDB built over that same subset (exact for the U-corner
@@ -26,8 +26,8 @@
 //! visited fast-table entry (checked at the root; the pinned fast table
 //! covers the whole U-corner pattern space, so L moves breaking FB mid-search
 //! is immaterial — nothing relies on preserving it), and exhaustion falls
-//! back to the full C++ search; the per-stage caps equal the reference's
-//! `stageLimit` (default 20, `src/core/interface.hpp:12`), so search
+//! back to the full search; the per-stage caps equal the reference's
+//! `stageLimit` (default 20), so search
 //! completeness matches the reference solver.
 //!
 //! ## The LSE table covers exactly the reachable component
@@ -53,7 +53,7 @@
 //! ## Internal move id space
 //!
 //! The crate's public `MoveId` space stays 0..18. Internally the LSE stage
-//! uses pseudo-ids 18/19/20 for M/M'/M2 (the C++ solver's choice); they are
+//! uses pseudo-ids 18/19/20 for M/M'/M2 (the original solver's choice); they are
 //! never exposed — solutions carry [`Move`] tokens (`Face::M`). The shared
 //! `pruning` rules are reused unchanged: pseudo face id 6 makes the
 //! same-face merge apply to M/M'/M2, and the opposite-face rewrite can
@@ -72,7 +72,7 @@ use crate::pruning;
 use crate::search::{self, Limits, SearchProblem};
 use crate::tempcache;
 
-// --- Pattern-space constants (mirrors solver.cpp:206-218) ---
+// --- Pattern-space constants (mirrors the original solver) ---
 
 /// Rank blocks: P(n-d-1, k-d-1) per pattern depth (factorial number system).
 const CORNER2_BLOCKS: [u32; 6] = [7, 1, 0, 0, 0, 0];
@@ -135,14 +135,14 @@ const fn face_move_ids() -> [u8; 18] {
 
 // --- Per-stage search depth caps ---
 //
-// All four caps mirror the C++ oracle exactly: `SolveOptions::max_depth{20}`
-// (`src/core/interface.hpp:12`) is passed as `stageLimit` to every `runStage`
-// (`src/solvers/roux/solver.cpp:902`, calls at :917/:935/:953/:970), so a
+// All four caps mirror the reference oracle exactly: the original
+// `SolveOptions::max_depth{20}` flows into `stageLimit` for every stage
+// search, so a
 // stage with optimal depth 17..20 must be searched, not reported as Timeout.
 // FB and LSE provably never reach the cap (exact pattern tables, pinned
 // maxima 9 and 20); the SB/CMLL diameters are empirical only, so the cap is
-// what bounds them. Exhaustion maps to Timeout, matching the C++ over-limit
-// mapping (solver.cpp:844-859).
+// what bounds them. Exhaustion maps to Timeout, matching the reference over-limit
+// mapping.
 const FB_MAX_DEPTH: u8 = 20;
 const SB_MAX_DEPTH: u8 = 20;
 const CMLL_MAX_DEPTH: u8 = 20;
@@ -153,7 +153,7 @@ const CMLL_MAX_DEPTH: u8 = 20;
 const CMLL_FAST_MAX_DEPTH: u8 = 16;
 const LSE_MAX_DEPTH: u8 = 20;
 
-// --- Derived rotation tables (replaces the C++ hardcoded constants) ---
+// --- Derived rotation tables (replaces the original hardcoded constants) ---
 
 /// `U_CORNER_ROT[k][p]` = cubie at U position p in U^k(solved).
 fn derive_u_corner_rot() -> [[u8; 4]; 4] {
@@ -227,7 +227,7 @@ fn internal_move(id: u8) -> Move {
     }
 }
 
-/// Raw per-move transformation arrays derived from the core (C++
+/// Raw per-move transformation arrays derived from the core (original
 /// `MoveData`): `src` is the position a destination reads from, `add` the
 /// orientation delta it picks up — exactly `cube::apply`'s compose
 /// semantics, pre-extracted so the search never re-validates states.
@@ -308,7 +308,7 @@ fn find_edge_pos(s: &CubeState, cubie: u8) -> usize {
         .expect("tracked edge cubie exists in a valid state")
 }
 
-/// Lehmer rank of a k-tuple of distinct values over n (C++ `rankPerm`).
+/// Lehmer rank of a k-tuple of distinct values over n (original `rankPerm`).
 fn rank_perm(pos: &[u8], n: usize, k: usize, blocks: &[u32; 6]) -> u32 {
     let mut rank = 0u32;
     let mut used = [false; 12];
@@ -322,7 +322,7 @@ fn rank_perm(pos: &[u8], n: usize, k: usize, blocks: &[u32; 6]) -> u32 {
     rank
 }
 
-/// Inverse of [`rank_perm`] (C++ `unrankPerm`).
+/// Inverse of [`rank_perm`] (original `unrankPerm`).
 fn unrank_perm(rank: u32, n: usize, k: usize, blocks: &[u32; 6], pos: &mut [u8; 6]) {
     let mut used = [false; 12];
     let mut r = rank;
@@ -476,7 +476,7 @@ pub fn is_lse_solved(s: &CubeState) -> bool {
 
 // --- Pattern move tables and BFS tables ---
 
-/// Per-state rows: `table[state][move_index]` (C++ table layout).
+/// Per-state rows: `table[state][move_index]` (original table layout).
 fn build_corner_move_table(
     k: usize,
     blocks: &[u32; 6],
@@ -619,7 +619,7 @@ fn bfs_seeded(entries: usize, table: &[Vec<u32>], seeds: &[u32; 4]) -> Vec<u8> {
 }
 
 /// centreRot / cornerRot advance per LSE move, derived from the core
-/// (replaces the C++ hardcoded `dCentre`/`dCorner`).
+/// (replaces the original hardcoded `dCentre`/`dCorner`).
 fn derive_lse_deltas(md: &MoveData) -> ([u8; 6], [u8; 6]) {
     // One M turn puts the centres in M-rotation 1; one U turn puts the U
     // corners in rotation 1 (orientation-free).
@@ -916,7 +916,7 @@ fn stage_goal(kind: StageKind, s: &CubeState) -> bool {
     }
 }
 
-/// Heuristic = max of the stage's subproblem PDBs (C++ `heuristicFor`).
+/// Heuristic = max of the stage's subproblem PDBs (original `heuristicFor`).
 /// Unreachable projections read as 0 via [`pdb::lookup`] (admissible).
 /// `fast` selects the CMLL fast-path table (distances in the restricted
 /// {R,L,U} metric — admissible because the restricted search can only use
@@ -992,7 +992,7 @@ fn run_stage(
     // when the input projects onto a visited fast-table entry — otherwise
     // the restricted heuristic would be blind (h=0) and the exhaustion
     // unbounded; the full-set search below is both fallback and guard.
-    // Exhaustion falls back to the full C++ move set; a hit deadline
+    // Exhaustion falls back to the full move set; a hit deadline
     // aborts the stage.
     if kind == StageKind::Cmll
         && pdb::lookup(&t.cmll_fast, cmll_idx(start) as usize) != pdb::UNREACHABLE
@@ -1030,8 +1030,8 @@ fn run_stage(
     match search::ida_star(&problem, start, &limits) {
         search::Outcome::Solved(path) => Ok(path),
         search::Outcome::Timeout | search::Outcome::Stopped => Err(SolveError::Timeout),
-        // Exhausted: disambiguate like the C++ capped probe
-        // (solver.cpp:844-859) — reachable but over the stage bound is
+        // Exhausted: disambiguate like the original capped probe —
+        // reachable but over the stage bound is
         // Timeout, genuinely unreachable is Unsolvable.
         search::Outcome::Exhausted => {
             match search::probe_exhausted(&problem, start, deadline, stop) {
@@ -1086,7 +1086,7 @@ pub fn solve_with_trace(
     // Frame policy (validation::FrameKind): a non-identity centre frame is
     // rejected with the typed invalid-input kind, exactly like the cfop/
     // zz/heise solvers, instead of burning the search to a misleading
-    // Timeout (the C++ validity check demanded identity centres too).
+    // Timeout (the original validity check demanded identity centres too).
     if cube.centers != [0, 1, 2, 3, 4, 5] {
         return Err(SolveError::InvalidInput);
     }
@@ -1188,25 +1188,23 @@ mod tests {
     ];
 
     #[test]
-    fn derived_rotation_tables_match_the_audited_cpp_tables() {
+    fn derived_rotation_tables_match_the_reference() {
         assert_eq!(u_rot(), &CPP_U_CORNER_ROT, "U-corner rotations");
         assert_eq!(m_rot(), &CPP_M_CENTRE_ROT, "M-centre rotations");
     }
 
-    /// Oracle-parity pin: `SolveOptions::max_depth{20}`
-    /// (`src/core/interface.hpp:12`) flows into
-    /// `stageLimit = options.max_depth` for all four stages
-    /// (`src/solvers/roux/solver.cpp:902`, `runStage` calls at
-    /// :917/:935/:953/:970). Stage distances 17..20 must be searched, not
+    /// Oracle-parity pin: the original `SolveOptions::max_depth{20}` flows
+    /// into `stageLimit = options.max_depth` for all four stages.
+    /// Stage distances 17..20 must be searched, not
     /// reported as Timeout. Only the Rust-only fast-path pre-search cap
     /// differs: its exhaustion always falls back to the full
     /// [`CMLL_MAX_DEPTH`] search, so it never gates completeness.
     #[test]
-    fn stage_caps_match_the_cpp_oracle_stage_limit() {
-        assert_eq!(FB_MAX_DEPTH, 20, "oracle stageLimit (interface.hpp:12)");
-        assert_eq!(SB_MAX_DEPTH, 20, "oracle stageLimit (interface.hpp:12)");
-        assert_eq!(CMLL_MAX_DEPTH, 20, "oracle stageLimit (interface.hpp:12)");
-        assert_eq!(LSE_MAX_DEPTH, 20, "oracle stageLimit (interface.hpp:12)");
+    fn stage_caps_match_the_reference_stage_limit() {
+        assert_eq!(FB_MAX_DEPTH, 20, "reference stageLimit");
+        assert_eq!(SB_MAX_DEPTH, 20, "reference stageLimit");
+        assert_eq!(CMLL_MAX_DEPTH, 20, "reference stageLimit");
+        assert_eq!(LSE_MAX_DEPTH, 20, "reference stageLimit");
         // Constant relation pinned at compile time (clippy-preferred form).
         const { assert!(CMLL_FAST_MAX_DEPTH <= CMLL_MAX_DEPTH) }
     }
@@ -1303,7 +1301,7 @@ mod tests {
             }
             (visited, max)
         };
-        // Exact coverage/diameter pins (C++ measured the same numbers).
+        // Exact coverage/diameter pins (the reference measured the same numbers).
         assert_eq!(stats(&t.fb), (BLOCK_ENTRIES as usize, 9), "fb");
         assert_eq!(stats(&t.sb), (BLOCK_ENTRIES as usize, 9), "sb");
         assert_eq!(stats(&t.cmll), (CORNER4_ENTRIES as usize, 7), "cmll");

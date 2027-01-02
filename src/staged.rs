@@ -74,7 +74,7 @@ pub(crate) fn fast_apply(s: &CubeState, mi: usize, md: &MoveData) -> CubeState {
 }
 
 /// Redundant-move pruning shared by the cfop/zz/heise staged solvers,
-/// matching the C++ `MovePruningTable` exactly: the shared same-face/window
+/// matching the original `MovePruningTable` exactly: the shared same-face/window
 /// rules plus the consecutive opposite-face rule — opposite faces commute
 /// (disjoint cubie sets), so only the lower-face-id order is kept; an
 /// adjacent high→low pair is rewritten by swapping the two moves, which

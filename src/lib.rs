@@ -1,9 +1,9 @@
 //! # rubik-solver — Rust cube core (std-only)
 //!
-//! Rust rewrite of the audited C++ core (`src/core/`), with two deliberate
-//! fixes: errors are typed `Result`s (the C++ silently ignored invalid
+//! Rust crate with two deliberate fixes over the originally audited design:
+//! errors are typed `Result`s (the original silently ignored invalid
 //! moves/states), and `apply` works on cubie arrays via derived tables
-//! (the C++ round-tripped 54-char facelet strings per move).
+//! (the original round-tripped 54-char facelet strings per move).
 //!
 //! ## Conventions (maintenance contract)
 //!
@@ -35,7 +35,7 @@
 //!   24 whole-cube-rotation arrangements give
 //!   [`error::InvalidStateError::Frame`]`(`[`error::FrameKind::Rotated`]`)`,
 //!   other numerically valid centre arrangements give
-//!   [`error::FrameKind::Unreachable`] (the C++ core silently accepted both).
+//!   [`error::FrameKind::Unreachable`] (the original core silently accepted both).
 //! * Stage-based method solvers live in flat modules: [`twophase`],
 //!   [`roux`], and the face-move methods [`cfop`], [`zz`], [`heise`] and
 //!   [`zb`] (the last three share the private `staged` helper module for

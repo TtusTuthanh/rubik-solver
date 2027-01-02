@@ -1,10 +1,10 @@
 //! CFOP solver: Cross → F2L (4 pairs) → OLL → PLL.
 //!
-//! Port of the audited C++ `src/solvers/cfop/` (per-stage IDA* over the
+//! Per-stage IDA* over the
 //! full cubie state with pattern-database heuristics; centres stay identity
 //! throughout because only the 18 face moves are ever searched or emitted).
 //! Stage predicates, restricted move sets, PDB constructions and the
-//! three-layer verification invariant mirror the C++ solver.
+//! three-layer verification invariant mirror the original solver.
 //!
 //! ## Stage move sets
 //!
@@ -34,7 +34,7 @@ use crate::search::{self, Limits, SearchProblem};
 use crate::staged;
 use crate::tempcache;
 
-// --- Pattern-space constants (mirrors solver.cpp:31-42) ---
+// --- Pattern-space constants (mirrors the original solver) ---
 
 const CROSS_IDS: [u8; 4] = [4, 5, 6, 7]; // DR, DF, DL, DB
 const U_IDS: [u8; 4] = [0, 1, 2, 3];
@@ -65,10 +65,10 @@ const FACE_MOVES: [u8; 18] = face_move_ids();
 /// OLL/search move set: the 15 non-D face moves (ids 9..11 = D, D', D2).
 const NO_D_MOVES: [u8; 15] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17];
 
-/// Per-stage depth headroom — the C++ `SolveOptions::max_depth` default the
+/// Per-stage depth headroom — the original `SolveOptions::max_depth` default the
 /// audited baseline ran with; every stage's optimum is well below it (the
 /// longest standard OLL/PLL algorithms are 14/15 moves plus U pre/post
-/// rotations). Exhaustion maps to Timeout, as in the C++ probe run.
+/// rotations). Exhaustion maps to Timeout, as in the original probe run.
 const STAGE_MAX_DEPTH: u8 = 20;
 
 // --- PDB builders ---
@@ -79,7 +79,7 @@ fn cross_seed() -> u32 {
 }
 
 fn multi_edge_seeds(rank_entries: u32) -> Vec<u32> {
-    // Goal set "any permutation, orientation 0" (C++ multiSourceOriented).
+    // Goal set "any permutation, orientation 0" (original multiSourceOriented).
     (0..rank_entries).map(|r| r * 16).collect()
 }
 
@@ -153,7 +153,7 @@ fn generate_tables() -> Tables {
     let e18 = staged::build_edge_move_table(4, &EDGE4_BLOCKS, EDGE4_RANK, 16, &FACE_MOVES, &md);
     let cross18 = staged::bfs_seeded(&e18, &[cross_seed()]);
     drop(e18);
-    // One 15-move edge table feeds cross15, oll_e and pll_e (C++ rebuilds
+    // One 15-move edge table feeds cross15, oll_e and pll_e (original rebuilds
     // the identical table three times).
     let e15 = staged::build_edge_move_table(4, &EDGE4_BLOCKS, EDGE4_RANK, 16, &NO_D_MOVES, &md);
     let cross15 = staged::bfs_seeded(&e15, &[cross_seed()]);
@@ -242,7 +242,7 @@ fn expected_payload_len() -> usize {
     // pair15 x4 + oll_c + oll_e + pll_c + pll_e + ori_c + ori_e + ori_both +
     // pll_perm. The 15-move edge tables oll_e/pll_e were once missing here,
     // which made tempcache::load reject every blob (permanent cache miss).
-    // Table sizes are the C++ oracle's (cfop/solver.cpp builds the same
+    // Table sizes are the reference oracle's (the same
     // 190,080 / 136,080 / 576 / 2,187 / 2,048 / 4,478,976 / 19,958,400-
     // entry tables).
     4 + 4 * EDGE4_ENTRIES
@@ -379,8 +379,8 @@ pub fn is_pll_solved(s: &CubeState) -> bool {
 
 // --- Pattern indices ---
 //
-// Every heuristic call builds the inverse position maps once (C++
-// `edgePatternIdx`/`cornerPatternIdx` do the same: solver.cpp:725-764) so
+// Every heuristic call builds the inverse position maps once (the
+// original `edgePatternIdx`/`cornerPatternIdx` did the same) so
 // each tracked-cubie lookup is O(1) instead of a linear scan.
 
 fn edge_pos_map(s: &CubeState) -> [u8; 12] {
@@ -449,7 +449,7 @@ enum StageKind {
     Pll,
 }
 
-/// Per-stage goal (C++ `stageGoal`). `pair` is the last F2L pair the stage
+/// Per-stage goal (original `stageGoal`). `pair` is the last F2L pair the stage
 /// must have solved (0..3 for f2l_1..f2l_4).
 fn stage_goal(kind: StageKind, pair: usize, s: &CubeState) -> bool {
     match kind {
@@ -465,7 +465,7 @@ fn stage_goal(kind: StageKind, pair: usize, s: &CubeState) -> bool {
     }
 }
 
-/// Heuristic = max of the stage's subproblem PDBs (C++ `stageHeuristic`).
+/// Heuristic = max of the stage's subproblem PDBs (original `stageHeuristic`).
 /// Unreachable projections read as 0 via [`pdb::lookup`] (admissible).
 fn heuristic_for(t: &Tables, kind: StageKind, pair: usize, s: &CubeState) -> u8 {
     let e_pos = edge_pos_map(s);
@@ -491,7 +491,7 @@ fn heuristic_for(t: &Tables, kind: StageKind, pair: usize, s: &CubeState) -> u8 
             // OLL must orient the last layer AND keep F2L intact. The non-D
             // moves can disturb the D-layer cross and the four F2L pairs, so
             // cross15/pair15 are real admissible lower bounds that rise as
-            // soon as a branch disturbs F2L (C++ solver.cpp:912-936).
+            // soon as a branch disturbs F2L.
             let mut h = pdb::lookup(&t.cross15, cross_idx);
             for (j, db) in t.pair15.iter().enumerate() {
                 h = h.max(pdb::lookup(
@@ -514,7 +514,7 @@ fn heuristic_for(t: &Tables, kind: StageKind, pair: usize, s: &CubeState) -> u8 
         }
         StageKind::PllCorners => {
             // Same shape as Oll with the corner-permutation term instead of
-            // the corner-orientation one (C++ solver.cpp:937-951).
+            // the corner-orientation one.
             let mut h = pdb::lookup(&t.cross15, cross_idx);
             for (j, db) in t.pair15.iter().enumerate() {
                 h = h.max(pdb::lookup(
@@ -538,8 +538,8 @@ fn heuristic_for(t: &Tables, kind: StageKind, pair: usize, s: &CubeState) -> u8 
         StageKind::Pll => {
             // Only the all-18 permutation relaxation: the 15-move tables can
             // overestimate the all-18 PLL distance (D moves can shuttle
-            // U-layer cubies through the D layer), so the C++ drops every
-            // 15-move term here (solver.cpp:952-966).
+            // U-layer cubies through the D layer), so the original drops every
+            // 15-move term here.
             pdb::lookup(&t.pll_perm, pll_perm_idx_at(&c_pos, &e_pos) as usize)
         }
     }
@@ -605,7 +605,7 @@ fn run_stage(
     match search::ida_star(&problem, start, &limits) {
         search::Outcome::Solved(path) => Ok(path),
         search::Outcome::Timeout | search::Outcome::Stopped => Err(SolveError::Timeout),
-        // Exhausted: disambiguate like the C++ capped probe — reachable but
+        // Exhausted: disambiguate like the original capped probe — reachable but
         // over the stage bound is Timeout, genuinely unreachable is
         // Unsolvable.
         search::Outcome::Exhausted => {
@@ -709,7 +709,7 @@ fn pll_alg_table() -> &'static Vec<Vec<u8>> {
 }
 
 /// Try the algorithm table with U pre/post rotations first (O(1)).
-/// Simulation-verified before returning (C++ `tryPllTable`).
+/// Simulation-verified before returning (original `tryPllTable`).
 fn try_pll_table(start: &CubeState, md: &staged::MoveData, stage_limit: u8) -> Option<Vec<u8>> {
     if start.is_solved() {
         return Some(Vec::new());
@@ -776,7 +776,7 @@ pub fn solve_with_trace(
         return Err(SolveError::InvalidInput);
     }
     // Face moves never move centres: a non-identity centre frame cannot be
-    // solved by this method (the C++ validity check demanded the same).
+    // solved by this method (the original validity check demanded the same).
     if cube.centers != [0, 1, 2, 3, 4, 5] {
         return Err(SolveError::InvalidInput);
     }
@@ -931,7 +931,7 @@ pub fn solve_with_trace(
     push_stage("pll", toks, t0.elapsed().as_millis() as u32, &mut stages);
 
     // Layer 2: full-identity check including centres, plus a fresh replay
-    // of the whole solution through the core tables (C++ solve() re-applies
+    // of the whole solution through the core tables (original solve() re-applies
     // the flattened solution from the original state).
     if !cur.is_solved() {
         return Err(SolveError::Unsolvable);
@@ -1143,7 +1143,7 @@ mod tests {
     }
 
     /// Diagnostic (run with --ignored --nocapture): table coverage stats,
-    /// for comparison against the C++ build log.
+    /// for comparison against the original build log.
     #[test]
     #[ignore]
     fn table_coverage_stats() {

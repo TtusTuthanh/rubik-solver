@@ -1,5 +1,5 @@
 //! Two-phase solver (Kociemba-style) with tables generated at runtime —
-//! replaces the C++ toolchain's ~11.8 GB external table download with a
+//! replaces the original toolchain's ~11.8 GB external table download with a
 //! few megabytes of BFS tables built in seconds and cached under the
 //! system temp directory.
 //!

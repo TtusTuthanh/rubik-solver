@@ -5,7 +5,7 @@
 //!
 //! Axes: x -1=L +1=R, y -1=D +1=U, z -1=B +1=F; right-handed +90 rotations:
 //! rx: (y,z) -> (-z,y), ry: (x,z) -> (z,-x), rz: (x,y) -> (-y,x).
-//! Quarter-turn counts per base (port of src/core/moves.cpp): R/U/F are
+//! Quarter-turn counts per base (port of the original core module): R/U/F are
 //! 3 steps of +90 (i.e. -90 = clockwise viewed from that face), L/D/B/M/E
 //! are +90, S is -90, x/y/z are -90.
 
@@ -69,7 +69,7 @@ fn face_of_normal(n: V3) -> u8 {
 }
 
 /// Facelet index -> sticker coordinate, using the same face views as the
-/// C++ core: each face viewed from outside, row-major.
+/// original core: each face viewed from outside, row-major.
 fn sticker_table() -> [Sticker; 54] {
     let mut t = [Sticker {
         pos: V3 { x: 0, y: 0, z: 0 },
@@ -393,7 +393,7 @@ fn derive_state_with(a: &Anchors, f: &[u8; 54]) -> Result<CubeState, DeriveError
         seen_corner[cubie as usize] = true;
         st.cp[p] = cubie;
         // co = index within the clockwise triple of the primary colour
-        // (last match, exactly as the C++ core).
+        // (last match, exactly as the original core).
         let primary = a.corner_colours[cubie as usize][0];
         let mut co = 0u8;
         for (k, &col) in cols.iter().enumerate() {
@@ -593,7 +593,7 @@ mod tests {
     #[test]
     fn anchors_match_cubie_colours() {
         let a = &tables().anchors;
-        // Spot-check derived anchors against the C++ header constants:
+        // Spot-check derived anchors against the original header constants:
         assert_eq!(a.corner_facelets[0], [8, 9, 20], "URF = U9,R1,F3");
         assert_eq!(a.corner_facelets[3], [2, 45, 11], "UBR = U3,B1,R3");
         assert_eq!(a.edge_facelets[8], [23, 12], "FR = F6,R4");

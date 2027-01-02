@@ -970,7 +970,7 @@ fn run_stage(
     match search::ida_star(&problem, start, &limits) {
         search::Outcome::Solved(path) => Ok(path),
         search::Outcome::Timeout | search::Outcome::Stopped => Err(SolveError::Timeout),
-        // Exhausted: disambiguate like the C++ capped probe — reachable but
+        // Exhausted: disambiguate like the original capped probe — reachable but
         // over the stage bound is Timeout, genuinely unreachable is
         // Unsolvable.
         search::Outcome::Exhausted => {
@@ -1074,7 +1074,7 @@ pub fn solve_with_trace(
         return Err(SolveError::InvalidInput);
     }
     // Face moves never move centres: a non-identity centre frame cannot be
-    // solved by this method (the C++ validity check demanded the same).
+    // solved by this method (the original validity check demanded the same).
     if cube.centers != [0, 1, 2, 3, 4, 5] {
         return Err(SolveError::InvalidInput);
     }

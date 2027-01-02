@@ -99,12 +99,12 @@ pub fn ida_star<P: SearchProblem>(problem: &P, root: &P::Node, limits: &Limits) 
     }
 }
 
-/// Cap of the disambiguation probe (`probe.run(root, 40)` in the C++
+/// Cap of the disambiguation probe (`probe.run(root, 40)` in the original
 /// solvers): comfortably above any real stage distance, so only a genuinely
 /// unreachable goal exhausts it.
 pub const PROBE_MAX_DEPTH: u8 = 40;
 
-/// Disambiguate an exhausted stage bound, mirroring the C++ capped-probe
+/// Disambiguate an exhausted stage bound, mirroring the original capped-probe
 /// pattern: an IDA* exhaustion conflates "goal unreachable" with "optimal
 /// depth exceeds the stage limit". Re-run the same problem with the loose
 /// [`PROBE_MAX_DEPTH`] cap and the same deadline/stop: `Solved` or a

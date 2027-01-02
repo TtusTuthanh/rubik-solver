@@ -1,5 +1,5 @@
 //! End-to-end Roux checks: seeded depth-20 scrambles with independent
-//! refsim replay, the stage-contract re-verification, the C++ seed-11
+//! refsim replay, the stage-contract re-verification, the original seed-11
 //! facelets repro, and the CMLL-tail regression.
 
 use std::sync::atomic::AtomicBool;
@@ -82,10 +82,10 @@ fn warm_tables() {
     roux::solve(&cube, Instant::now() + Duration::from_secs(600), &stop).expect("warmup solve");
 }
 
-/// The R-3 contract: 50 distinct depth-20 scrambles, the C++ CLI's 5 s
+/// The R-3 contract: 50 distinct depth-20 scrambles, the original CLI's 5 s
 /// budget each, every solution verified by core replay AND independent
 /// refsim replay, plus test-side re-verification of every stage predicate.
-/// Release-gated: the 5 s budget is a release-profile contract (the C++
+/// Release-gated: the 5 s budget is a release-profile contract (the original
 /// baseline was measured the same way; debug builds are ~20x slower, which
 /// is why this crate's other integration tests use 120 s budgets).
 #[test]
@@ -149,7 +149,7 @@ fn solves_50_seeded_depth20_scrambles() {
     assert!(solved >= 49, "expected >= 49/50 solved, got {solved}");
 }
 
-/// R-2 regression: seed 4 timed out at this budget on the pre-fix C++
+/// R-2 regression: seed 4 timed out at this budget on the pre-fix original
 /// solver and on the pre-fix port (all inside the CMLL stage). Release-only
 /// for the same reason as the 50-seed suite.
 #[test]
@@ -161,7 +161,7 @@ fn cmll_tail_regression_seed4_solves_quickly() {
     let stop = AtomicBool::new(false);
     let t0 = Instant::now();
     let trace = roux::solve_with_trace(&cube, Instant::now() + Duration::from_secs(5), &stop)
-        .unwrap_or_else(|e| panic!("seed 4 must solve within the C++ CLI budget: {e}"));
+        .unwrap_or_else(|e| panic!("seed 4 must solve within the CLI budget: {e}"));
     let total = t0.elapsed().as_millis() as u32;
     assert_solves(&cube, &scramble_moves, &trace.moves);
     assert!(
@@ -181,7 +181,7 @@ fn cmll_tail_regression_seed33_solves_quickly() {
     let (cube, _) = scramble(&mut rng);
     let stop = AtomicBool::new(false);
     let trace = roux::solve_with_trace(&cube, Instant::now() + Duration::from_secs(5), &stop)
-        .unwrap_or_else(|e| panic!("seed 33 must solve within the C++ CLI budget: {e}"));
+        .unwrap_or_else(|e| panic!("seed 33 must solve within the CLI budget: {e}"));
     assert!(
         stage_ms(&trace, "cmll") < 1500,
         "CMLL stage took {} ms (tail defect)",
@@ -189,19 +189,19 @@ fn cmll_tail_regression_seed33_solves_quickly() {
     );
 }
 
-/// The C++ CLI's documented failing case (04-baseline.md: roux seed 11,
+/// The original CLI's documented failing case (04-baseline.md: roux seed 11,
 /// depth 20) supplied through the facelets path — deterministic repro of
-/// the C++ 5 s timeout, which must now solve. Release-only (5 s budget).
+/// the original 5 s timeout, which must now solve. Release-only (5 s budget).
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
-fn cpp_seed11_facelets_repro_solves() {
+fn baseline_seed11_facelets_repro_solves() {
     warm_tables();
     let facelets = "RFLDUDDBULRFURDLDBFLBFFFFUDUBFRDBLLRULRRLRBBRULBFBUDUD";
     let cube = rubik_solver::validation::parse_facelets(facelets)
         .expect("the documented repro facelets must parse");
     let stop = AtomicBool::new(false);
     let trace = roux::solve_with_trace(&cube, Instant::now() + Duration::from_secs(5), &stop)
-        .unwrap_or_else(|e| panic!("C++ seed-11 repro must solve: {e}"));
+        .unwrap_or_else(|e| panic!("baseline seed-11 repro must solve: {e}"));
     let mut s = cube;
     for m in &trace.moves {
         s.apply(*m).expect("solution move");

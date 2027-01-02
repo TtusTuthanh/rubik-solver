@@ -1,5 +1,5 @@
-//! CLI binary — flag- and output-compatible port of the C++ oracle CLI
-//! (`src/main.cpp`, the frozen contract; see docs/SPEC.md §9).
+//! CLI binary — flag- and output-compatible with the frozen contract in
+//! docs/SPEC.md §9.
 //!
 //! Stdout shape (machine-parsed by `.scratch/final2/bench.py`, mirrored
 //! here): `method:` / `scramble:` / `facelets:` / `solution:` +
@@ -11,10 +11,10 @@
 //! Deliberate deltas (details in `.scratch/rust-rewrite/results/16-cli-report.md`):
 //! * `--data-dir`/`--tables-dir` (plus env RUBIK_TABLES_DIR/RUBIK_DATA_DIR)
 //!   select the runtime-generated tables CACHE root — the crate derives its
-//!   tables at startup instead of loading a C++-era external download; a
+//!   tables at startup instead of loading an external table download; a
 //!   cold cache costs generation time, never an h=0 fallback.
 //! * `--random-depth` walks the 18 face moves with the crate's xorshift64
-//!   test RNG (seeded `seed | 1`), not std::mt19937 — C++-identical
+//!   test RNG (seeded `seed | 1`); identical
 //!   scrambles are not required; benches compare like-for-like seeds
 //!   through each CLI's own generator. Seeds 0 and 1 alias.
 //! * Option values are parsed strictly (std::stoi silently took numeric
@@ -104,7 +104,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             return Ok(None);
         }
         // Every other flag takes a value; a missing one records the error
-        // and the loop moves on (C++ parse_args keeps parsing).
+        // and the loop moves on (the original kept parsing).
         let Some(value) = argv.get(i + 1).cloned() else {
             err = Some(format!("missing value for {flag}"));
             i += 1;
@@ -219,7 +219,7 @@ fn solve(
                 .collect();
             (stages, to_tokens(&t.moves))
         }),
-        // Both phase lines are always printed (the C++ twophase pushes both
+        // Both phase lines are always printed (the original twophase pushes both
         // stages unconditionally, even when empty).
         Method::Twophase => twophase::solve_with_trace(state, deadline, stop).map(|t| {
             let tok = |ids: &[MoveId]| ids.iter().map(ToString::to_string).collect();
@@ -247,7 +247,7 @@ fn error_name(e: SolveError) -> &'static str {
     }
 }
 
-/// Independent refsim replay (C++ main.cpp:205-216): from the raw facelets
+/// Independent refsim replay (the original CLI): from the raw facelets
 /// input, or from solved + scramble tokens, the solution must land back on
 /// the solved facelet string. Any refsim rejection means `no`.
 fn verify_solution(args: &Args, scramble_tokens: &[String], solution: &[String]) -> bool {
@@ -301,7 +301,7 @@ fn run(args: Args) {
         }
     }
 
-    // Starting state: facelets > scramble > random > solved (C++ order).
+    // Starting state: facelets > scramble > random > solved (original order).
     let mut scramble_tokens: Vec<String> = Vec::new();
     let mut state = CubeState::SOLVED;
     let scramble_display = if !args.facelets.is_empty() {

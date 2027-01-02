@@ -144,7 +144,7 @@ impl CubeState {
     /// Works directly on the cubie arrays through the derived tables (no
     /// facelet round-trip). Returns Err only if the result would violate the
     /// numeric invariants — possible only for states built without
-    /// validation; the C++ silent no-op on invalid input is structurally
+    /// validation; the original silent no-op on invalid input is structurally
     /// impossible here because a `Move`/`MoveId` cannot encode a bad token.
     pub fn apply(&mut self, m: impl Into<Move>) -> Result<(), InvalidStateError> {
         let m = m.into();
@@ -164,13 +164,13 @@ impl CubeState {
     }
 
     /// Compose two states: `second`'s sticker transformation applied AFTER
-    /// `first`'s — identical to the C++ `compose(first, second)`, so
+    /// `first`'s — identical to the original `compose(first, second)`, so
     /// `apply(state, m) == compose(state, move_state(m))`.
     ///
     /// This order is a maintenance contract pinned by tests:
     /// `compose(after R, after U) == state after "R U"` (NOT after "U R").
     ///
-    /// Cubie formula (derived from the C++ facelet definition):
+    /// Cubie formula (derived from the original facelet definition):
     /// `result.cp[p] = first.cp[second.cp[p]]`,
     /// `result.co[p] = (first.co[second.cp[p]] + second.co[p]) % 3`,
     /// edges analogous, `result.centers[f] = first.centers[second.centers[f]]`.

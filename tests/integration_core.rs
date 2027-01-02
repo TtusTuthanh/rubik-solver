@@ -215,7 +215,7 @@ fn compose_order_matches_sequence_application() {
             );
         }
     }
-    // Explicit pin from the C++ suite.
+    // Explicit pin from the original suite.
     let r = apply_tokens(CubeState::SOLVED, &["R"]);
     let u = apply_tokens(CubeState::SOLVED, &["U"]);
     assert_eq!(

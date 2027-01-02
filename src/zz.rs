@@ -1,10 +1,10 @@
 //! ZZ solver: EOLine → ZZF2L (left then right block, R/L/U only) →
 //! COLL → EPLL.
 //!
-//! Port of the audited C++ `src/solvers/zz/` (per-stage IDA* over the full
+//! Per-stage IDA* over the full
 //! cubie state with pattern-database heuristics). Stage predicates,
 //! restricted move sets, PDB constructions and the three-layer verification
-//! invariant mirror the C++ solver.
+//! invariant mirror the original solver.
 //!
 //! ## The ZZ key property
 //!
@@ -32,7 +32,7 @@ use crate::search::{self, Limits, SearchProblem};
 use crate::staged;
 use crate::tempcache;
 
-// --- Pattern-space constants (mirrors solver.cpp:242-266) ---
+// --- Pattern-space constants (mirrors the original solver) ---
 
 const CORNER2_BLOCKS: [u32; 6] = [7, 1, 0, 0, 0, 0];
 const EDGE3_BLOCKS: [u32; 6] = [110, 10, 1, 0, 0, 0];
@@ -75,7 +75,7 @@ const FACE_MOVES: [u8; 18] = face_move_ids();
 /// {R,L,U} in MoveId space: U, U', U2, R, R', R2, L, L', L2.
 const ZZ_MOVES: [u8; 9] = [0, 1, 2, 3, 4, 5, 12, 13, 14];
 
-/// Per-stage depth headroom — the C++ `SolveOptions::max_depth` default the
+/// Per-stage depth headroom — the original `SolveOptions::max_depth` default the
 /// audited baseline ran with (COLL/EPLL algorithms stay well below 20
 /// moves, and EOLine/block optima are <= 12).
 const STAGE_MAX_DEPTH: u8 = 20;
@@ -135,7 +135,7 @@ pub fn is_eppl_solved(s: &CubeState) -> bool {
 
 // --- Pattern indices ---
 //
-// Every heuristic call builds the inverse position maps once (C++
+// Every heuristic call builds the inverse position maps once (original
 // `findCornerPos`/`findEdgePos` callers do the same in the Heise solver)
 // so each tracked-cubie lookup is O(1) instead of a linear scan.
 
@@ -482,7 +482,7 @@ impl StageKind {
         }
     }
 
-    /// Post-stage assertion on the re-applied state (C++ `stageAssert`):
+    /// Post-stage assertion on the re-applied state (original `stageAssert`):
     /// the block stages must also re-assert EOLine.
     fn assert(self, s: &CubeState) -> bool {
         match self {
@@ -496,10 +496,10 @@ impl StageKind {
     }
 }
 
-/// Heuristic = max of the stage's subproblem PDBs (C++ `heuristicFor`).
+/// Heuristic = max of the stage's subproblem PDBs (original `heuristicFor`).
 /// The EOLine table is built over all 18 moves, so on the R/L/U-only stages
 /// it reads as an all-18 distance — never larger than the restricted one
-/// (admissible), matching the C++ wiring.
+/// (admissible), matching the original wiring.
 fn heuristic_for(t: &Tables, kind: StageKind, s: &CubeState) -> u8 {
     let c_pos = corner_pos_map(s);
     let e_pos = edge_pos_map(s);
@@ -538,7 +538,7 @@ struct StageProblem<'a> {
 }
 
 /// Redundant-move pruning: see `staged::prunes_append_pair` (the shared
-/// home of the cfop/zz/heise rule, matching the C++ `zzPruningTable`).
+/// home of the cfop/zz/heise rule, matching the original `zzPruningTable`).
 impl SearchProblem for StageProblem<'_> {
     type Node = CubeState;
 
@@ -591,7 +591,7 @@ fn run_stage(
     match search::ida_star(&problem, start, &limits) {
         search::Outcome::Solved(path) => Ok(path),
         search::Outcome::Timeout | search::Outcome::Stopped => Err(SolveError::Timeout),
-        // Exhausted: disambiguate like the C++ capped probe — reachable but
+        // Exhausted: disambiguate like the original capped probe — reachable but
         // over the stage bound is Timeout, genuinely unreachable is
         // Unsolvable.
         search::Outcome::Exhausted => {
@@ -664,7 +664,7 @@ pub fn solve_with_trace(
         return Err(SolveError::InvalidInput);
     }
     // Face moves never move centres: a non-identity centre frame cannot be
-    // solved by this method (the C++ validity check demanded the same).
+    // solved by this method (the original validity check demanded the same).
     if cube.centers != [0, 1, 2, 3, 4, 5] {
         return Err(SolveError::InvalidInput);
     }
@@ -707,9 +707,9 @@ pub fn solve_with_trace(
         });
     }
     // Layer 2: full-identity check including centres, plus a fresh replay
-    // of the whole solution through the core tables. (The C++ zz checks
+    // of the whole solution through the core tables. (The original zz checks
     // only the fast-applied final state; the fresh replay is a deliberate
-    // strictness addition here, not a port of C++ behaviour.)
+    // strictness addition here, not a port of original behaviour.)
     if !cur.is_solved() {
         return Err(SolveError::Unsolvable);
     }
@@ -903,7 +903,7 @@ mod tests {
     }
 
     /// Diagnostic (run with --ignored --nocapture): table coverage stats,
-    /// for comparison against the C++ build log.
+    /// for comparison against the original build log.
     #[test]
     #[ignore]
     fn table_coverage_stats() {

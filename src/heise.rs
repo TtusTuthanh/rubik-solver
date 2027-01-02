@@ -1,9 +1,9 @@
 //! Heise solver: squares → F2L-1 → corner-edge pairs → final corners.
 //!
-//! Port of the audited C++ `src/solvers/heise/` (per-stage IDA* over the
+//! Per-stage IDA* over the
 //! full cubie state with pattern-database heuristics; all 18 face moves are
 //! allowed at every step, so centres stay identity throughout). The
-//! canonical four reported stages decompose into the C++ substeps:
+//! canonical four reported stages decompose into the original substeps:
 //!
 //! * `squares` — one search.
 //! * `f2l_minus_1` — four substeps (Mid1..Mid3 pair three F2L pairs,
@@ -35,7 +35,7 @@ use crate::search::{self, Limits, SearchProblem};
 use crate::staged;
 use crate::tempcache;
 
-// --- Pattern-space constants (mirrors solver.cpp:213-244) ---
+// --- Pattern-space constants (mirrors the original solver) ---
 
 const CORNER2_BLOCKS: [u32; 6] = [7, 1, 0, 0, 0, 0];
 const CORNER3_BLOCKS: [u32; 6] = [42, 6, 1, 0, 0, 0];
@@ -77,9 +77,9 @@ const CORNER4_BLOCKS: [u32; 6] = [210, 30, 5, 1, 0, 0];
 
 /// OLL fast-path move set: the 15 non-D face moves (ids 9..11 = D, D', D2).
 /// Any OLL algorithm needs no D move, and D turns never change any
-/// orientation — the same restriction the C++ CFOP solver puts on its OLL
+/// orientation — the same restriction the original CFOP solver puts on its OLL
 /// stage. The Oll substep tries this set first and falls back to all 18
-/// moves on exhaustion, so completeness is never worse than the C++.
+/// moves on exhaustion, so completeness is never worse than the original.
 const NO_D_MOVES: [u8; 15] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17];
 
 const fn face_move_ids() -> [u8; 18] {
@@ -94,7 +94,7 @@ const fn face_move_ids() -> [u8; 18] {
 
 const FACE_MOVES: [u8; 18] = face_move_ids();
 
-/// Per-stage depth headroom — the C++ `SolveOptions::max_depth` default the
+/// Per-stage depth headroom — the original `SolveOptions::max_depth` default the
 /// audited baseline ran with (each substep optimum stays far below 20).
 const STAGE_MAX_DEPTH: u8 = 20;
 
@@ -151,7 +151,7 @@ fn is_all_pairs_solved(s: &CubeState) -> bool {
 
 // --- Pattern indices ---
 
-/// Inverse position maps (C++ caches these once per heuristic call).
+/// Inverse position maps (original caches these once per heuristic call).
 fn corner_pos_map(s: &CubeState) -> [u8; 8] {
     let mut c_pos = [0u8; 8];
     for (p, &c) in s.cp.iter().enumerate() {
@@ -315,7 +315,7 @@ fn final_perm_goal() -> (usize, usize) {
 }
 
 /// Orientation-space BFS seeds: every orientation vector whose selected
-/// positions are zero (C++ multi-source goal sets).
+/// positions are zero (original multi-source goal sets).
 fn ori_seeds(pred: impl Fn(&[u8; 8]) -> bool) -> Vec<u32> {
     let mut seeds = Vec::new();
     for r in 0..CORNER_ORI_ENTRIES as u32 {
@@ -406,7 +406,7 @@ fn build_cubie_db(is_corner: bool, seed: u32, md: &staged::MoveData) -> Vec<u8> 
 fn generate_tables() -> Tables {
     let md = staged::build_move_data();
     // One edge-4 (perm+ori) move table feeds dEdge, uEdge and the edge
-    // component of the uEdgeCorner joint PDB (C++ rebuilds it three times).
+    // component of the uEdgeCorner joint PDB (original rebuilds it three times).
     let edge4 = staged::build_edge_move_table(4, &EDGE4_BLOCKS, EDGE4_RANK, 16, &FACE_MOVES, &md);
     let d_edge = staged::bfs_seeded(&edge4, &[d_edge_seed() as u32]);
     let u_edge = staged::bfs_seeded(&edge4, &[0]);
@@ -442,7 +442,7 @@ fn generate_tables() -> Tables {
     );
     let eo = pdb::bfs_distances(EDGE_ORI_ENTRIES, &t_e, 0);
     // Joint corner+edge orientation distance over all 18 moves — the same
-    // strengthening the C++ CFOP solver applies to its OLL stage (the C++
+    // strengthening the original CFOP solver applies to its OLL stage (the original
     // heise solver only maxes the separate eo/oriFull tables, which
     // measurably explodes the Oll substep; see the report). Exact for the
     // orientation-only subproblem, hence admissible for Oll.
@@ -523,7 +523,7 @@ fn generate_tables() -> Tables {
         final_perm_goal(),
     );
     // uEdgeCorner: edge pattern index 0 = U edges solved (perm+ori); the
-    // corner component is the solved (DRB, URF) permutation rank (the C++
+    // corner component is the solved (DRB, URF) permutation rank (the original
     // buildPdbs seeds the joint BFS at exactly this combined index).
     let u_edge_corner = pdb::bfs_joint(
         EDGE4_ENTRIES,
@@ -600,8 +600,8 @@ fn expected_payload_len() -> usize {
     // final_perm + d_edge15 + mid_edge15 + d_corner15 + d_orient15 +
     // pair15 x4 + ori_both15. The Oll fast-path tables d_edge15/d_corner15
     // were once missing here, which made tempcache::load reject every blob
-    // (permanent cache miss). Table sizes are the C++ oracle's
-    // (heise/solver.cpp builds the same 190,080 / 9,072 / 10,560 / 504 /
+    // (permanent cache miss). Table sizes are the reference oracle's
+    // (the same 190,080 / 9,072 / 10,560 / 504 /
     // 24 / 576 / 10,644,480 / 5,322,240 / 3,991,680 / 4,478,976-entry
     // tables).
     4 + 3 * EDGE4_ENTRIES
@@ -748,9 +748,9 @@ pub fn reload_tables() {
 
 // --- Stages ---
 
-/// Stage and substep kinds (C++ `StageKind`; the test-only Urf/UEdges
+/// Stage and substep kinds (original `StageKind`; the test-only Urf/UEdges
 /// variants are unreachable from solve() and are not ported — the Pairs
-/// heuristic is identical to the UEdges one in the C++ chain).
+/// heuristic is identical to the UEdges one in the original chain).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StageKind {
     Squares,
@@ -764,7 +764,7 @@ enum StageKind {
     Final,
 }
 
-/// Per-stage/substep goal (C++ `stageGoal`).
+/// Per-stage/substep goal (original `stageGoal`).
 fn stage_goal(kind: StageKind, s: &CubeState) -> bool {
     match kind {
         StageKind::Squares => is_squares_solved(s),
@@ -786,7 +786,7 @@ fn stage_goal(kind: StageKind, s: &CubeState) -> bool {
     }
 }
 
-/// Heuristic = max of the stage's subproblem PDBs (C++ `stageHeuristic`).
+/// Heuristic = max of the stage's subproblem PDBs (original `stageHeuristic`).
 /// Unreachable projections read as 0 via [`pdb::lookup`] (admissible).
 /// Hand-rolled multi-source PDB indices stay here (see `generate_tables`).
 /// `fast` selects the Oll 15-move-metric tables (exact for the restricted
@@ -820,7 +820,7 @@ fn heuristic_for(t: &Tables, kind: StageKind, s: &CubeState, fast: bool) -> u8 {
     let at11 = e_pos[11] as usize;
     let br_idx = at11 * 2 + s.eo[at11] as usize;
 
-    // Every kind's chain starts with the D-edge distance (C++ flow).
+    // Every kind's chain starts with the D-edge distance (original flow).
     let h = pdb::lookup(&t.d_edge, e_idx(&D_EDGES, 4, &EDGE4_BLOCKS, 16));
     match kind {
         StageKind::Squares => h.max(pdb::lookup(&t.d_orient, ori_idx)),
@@ -897,14 +897,14 @@ fn heuristic_for(t: &Tables, kind: StageKind, s: &CubeState, fast: bool) -> u8 {
             .max(pdb::lookup(&t.f2l_pair[2], pair_id(6, 10)))
             .max(pdb::lookup(&t.f2l_pair[3], pair_id(7, 11)))
             .max(pdb::lookup(&t.ori_full, ori_idx))
-            // Deviation from the C++ heise heuristic (the roux-report tail
-            // fix, ported on evidence): the C++ maxes only the SEPARATE
+            // Deviation from the original heise heuristic (the roux-report tail
+            // fix, ported on evidence): the original maxes only the SEPARATE
             // eo/oriFull orientation tables, and the Oll substep explodes
             // (measured 2.3-10.4 s per solve, seeds 12/14 hard-timeout at
             // 30 s). oriBoth is the exact joint corner+edge orientation
             // distance in the all-18 metric — admissible for Oll, whose
             // goal requires zero orientation among other things, and the
-            // same strengthening the C++ CFOP OLL ships. The table is
+            // same strengthening the original CFOP OLL ships. The table is
             // indexed by the JOINT orientation (corner * 2048 + edge).
             .max(pdb::lookup(
                 &t.ori_both,
@@ -986,7 +986,7 @@ struct StageProblem<'a> {
 /// home of the cfop/zz/heise rule).
 ///
 /// Deliberate divergence: this keeps the LOWER opposite-face id first
-/// (matching the C++ cfop/zz wiring), while the C++ heise implementation
+/// (matching the cfop/zz wiring), while the original heise implementation
 /// keeps the HIGHER id first (its documented outlier). Both directions are
 /// lossless and preserve optimal per-stage lengths — solutions differ only
 /// within their equal-length canonical class, never in validity.
@@ -1046,7 +1046,7 @@ fn run_stage(
         search::Outcome::Solved(path) => Ok(path),
         search::Outcome::Timeout | search::Outcome::Stopped => Err(SolveError::Timeout),
         // Exhausted on the real (all-18) move set: disambiguate like the
-        // C++ capped probe — reachable but over the stage bound is Timeout,
+        // original capped probe — reachable but over the stage bound is Timeout,
         // genuinely unreachable is Unsolvable. The restricted fast path
         // skips the probe: its exhaustion falls back to the full search
         // (run_oll_stage), which is itself the disambiguator.
@@ -1075,7 +1075,7 @@ fn run_oll_stage(
         Ok(path) => Ok(path),
         Err(SolveError::Timeout) if stop.load(Ordering::Relaxed) => Err(SolveError::Timeout),
         // Exhausted (or deadline) on the restricted set: retry the full
-        // C++ move set — the shared deadline keeps the retry bounded.
+        // move set — the shared deadline keeps the retry bounded.
         Err(_) => run_stage(t, StageKind::Oll, &FACE_MOVES, false, start, deadline, stop),
     }
 }
@@ -1295,7 +1295,7 @@ pub fn solve_with_trace(
         return Err(SolveError::InvalidInput);
     }
     // Face moves never move centres: a non-identity centre frame cannot be
-    // solved by this method (the C++ validity check demanded the same).
+    // solved by this method (the original validity check demanded the same).
     if cube.centers != [0, 1, 2, 3, 4, 5] {
         return Err(SolveError::InvalidInput);
     }
@@ -1429,9 +1429,9 @@ pub fn solve_with_trace(
     });
 
     // Layer 2: full-identity check including centres, plus a fresh replay
-    // of the whole solution through the core tables. (The C++ heise checks
+    // of the whole solution through the core tables. (The original heise checks
     // only the fast-applied final state; the fresh replay is a deliberate
-    // strictness addition here, not a port of C++ behaviour.)
+    // strictness addition here, not a port of the original behaviour.)
     if !cur.is_solved() {
         return Err(SolveError::Unsolvable);
     }
@@ -1727,7 +1727,7 @@ mod tests {
     }
 
     /// Diagnostic (run with --ignored --nocapture): table coverage stats,
-    /// for comparison against the C++ build log.
+    /// for comparison against the original build log.
     #[test]
     #[ignore]
     fn table_coverage_stats() {

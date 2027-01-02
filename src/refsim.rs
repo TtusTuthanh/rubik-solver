@@ -1,5 +1,4 @@
-//! Independent 54-sticker reference simulator (port of the C++
-//! `tests/core/reference_sim.hpp`). Hand-written facelet cycles that
+//! Independent 54-sticker reference simulator. Hand-written facelet cycles that
 //! deliberately share no derivation code with `tables_gen` — the two
 //! implementations cross-check each other in the tests.
 //!

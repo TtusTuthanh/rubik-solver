@@ -1,7 +1,7 @@
 //! Facelet-string parsing with full validation, including centre-frame
 //! classification (identity frame required; whole-cube rotations and
 //! unreachable centre arrangements are rejected with a typed error —
-//! the C++ core silently accepted them).
+//! the original core silently accepted them).
 
 use crate::cube::CubeState;
 use crate::error::{FaceletError, FrameKind, InvalidStateError, ParseFaceletsError};

@@ -1,5 +1,4 @@
-# Build trees (CMake / Cargo)
-build/
+# Build tree (Cargo)
 /target/
 
 # External pattern tables (downloaded; licence unknown, see docs/tables.md)
@@ -7,6 +6,9 @@ build/
 
 # Local scratch space (issue tracker, bench fixtures; never committed)
 .scratch/
+
+# Generated analysis artifacts
+graphify-out/
 
 # Python bytecode from bench scripts
 __pycache__/

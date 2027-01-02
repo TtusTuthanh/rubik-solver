@@ -194,15 +194,15 @@ fn print_distribution(name: &str, mut v: Vec<u32>) {
     println!("{name}: p50 {p50} ms, p95 {p95} ms, max {max} ms");
 }
 
-// --- Release-budget suites (the C++ CLI's 5 s contract) ---
+// --- Release-budget suites (the original CLI's 5 s contract) ---
 //
-// The 5 s budget is a release-profile contract (the C++ baseline was
+// The 5 s budget is a release-profile contract (the original baseline was
 // measured the same way; debug builds are ~20x slower, which is why this
 // crate's other integration tests use 120 s budgets).
 
 /// S-1 (cfop): 50 distinct depth-20 scrambles, 5 s each, every solution
 /// verified by core replay AND refsim replay AND test-side stage checks.
-/// Bar: 50/50 (the C++ baseline was 10/10 at this budget).
+/// Bar: 50/50 (the original baseline was 10/10 at this budget).
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn cfop_solves_50_seeded_depth20_scrambles() {
@@ -232,10 +232,10 @@ fn cfop_solves_50_seeded_depth20_scrambles() {
         print_distribution(name, col.clone());
     }
     println!("cfop solved {solved}/50, timeouts {timed_out:?}");
-    assert_eq!(solved, 50, "cfop must match the C++ baseline rate");
+    assert_eq!(solved, 50, "cfop must match the baseline rate");
 }
 
-/// S-1 (zz): same protocol; bar 50/50 (C++ baseline 10/10).
+/// S-1 (zz): same protocol; bar 50/50 (original baseline 10/10).
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn zz_solves_50_seeded_depth20_scrambles() {
@@ -265,10 +265,10 @@ fn zz_solves_50_seeded_depth20_scrambles() {
         print_distribution(name, col.clone());
     }
     println!("zz solved {solved}/50, timeouts {timed_out:?}");
-    assert_eq!(solved, 50, "zz must match the C++ baseline rate");
+    assert_eq!(solved, 50, "zz must match the baseline rate");
 }
 
-/// S-1 (heise): same protocol; bar >= 49/50 (the C++ baseline was 9/10 —
+/// S-1 (heise): same protocol; bar >= 49/50 (the original baseline was 9/10 —
 /// its one timeout was seed 8 at this budget).
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
